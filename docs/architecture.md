@@ -15,6 +15,7 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 - MongoDB: `27017`
 - Express API: `8000`
 - Vite frontend: `5173`
+- The backend listens on `8000` by default. An existing `PORT` environment variable can override the local API listening port; leave it unset for the standard Vite proxy setup, which targets `8000`.
 - The browser calls relative `/api` paths. Vite proxies them to `http://localhost:8000`, so the unauthenticated API port stays private in Codespaces. `VITE_API_BASE_URL` can override the base URL.
 
 ## API contract
@@ -28,22 +29,22 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Implementation decisions
 
-Record your plan here before editing code.
-
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: React screens call the backend through the shared `src/api/client.ts` client. Each screen displays loading, successful data, empty, and accessible error states. The Workouts screen requests suggestions for `mona@example.com`, URL-encoded as `mona%40example.com`.
+- Logic tier decision: Express routes pass requests to service functions. The services validate activity and team input, check that activity references exist, and implement leaderboard and workout suggestion behavior. Team creation stores submitted member IDs but does not check that each ID belongs to an existing user. Invalid activity input and malformed IDs return `400`; missing referenced users or teams and unknown workout-suggestion users return `404`.
+- Data tier decision: Mongoose schemas require user `name`, `email`, and `fitnessGoal`; team `name` and `mascot`; activity `user`, `team`, `type`, `minutes`, `points`, and `occurredAt`; and workout `focus`, `minutes`, and `difficulty`. Team `members` defaults to an empty array. User and team relationships remain ObjectId references.
+- Activity tracking approach: Activity creation requires an existing user and team, a non-empty type, and finite positive minutes. Points are set equal to minutes, and `occurredAt` is set to the creation time.
+- Team management approach: Team creation requires a non-empty name and mascot and saves the supplied members. Mongoose supplies an empty members array when none is provided.
+- Leaderboard approach: Sum stored activity points for each team with activities, retrieve each team's name, sort totals from highest to lowest, and assign ranks starting at `1`. Teams without activities are currently omitted.
+- Workout suggestions approach: Find the user by email and return `404` if no user exists. Prefer a workout whose focus matches the user's fitness goal; if none matches, try the latest activity's type. Include a reason with the suggestion. If neither matches, return an empty suggestions list.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+Previously confirmed results:
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+| Command | What it checks | Result |
+| --- | --- | --- |
+| `npm run test:data --prefix octofit-tracker/backend` | Mongoose required fields, team member defaults, and safe, repeatable demo seeding. A failure points to model validation or seed behavior. | Passed: 5/5 tests. |
+| `npm run test:api --prefix octofit-tracker/backend` | Activity and team endpoints, invalid input handling, leaderboard totals/ranks, and workout suggestions. A failure points to API service behavior or its database interactions. | Passed: 4/4 tests. |
+| `npm test --prefix octofit-tracker/frontend` | Screen data rendering, API requests, loading, empty, and accessible error states. A failure points to frontend request or display behavior. | Passed: 15/15 tests. |
+| `npm run build --prefix octofit-tracker/backend` | Backend TypeScript compilation. A failure points to backend type or compile errors. | Passed. |
+| `npm run build --prefix octofit-tracker/frontend` | Frontend TypeScript compilation and Vite production bundling. A failure points to frontend type or build errors. | Passed. |

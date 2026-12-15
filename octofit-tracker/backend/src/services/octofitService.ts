@@ -64,6 +64,12 @@ export async function createTeam(input: unknown) {
   if (typeof mascot !== 'string' || mascot.trim().length === 0) {
     throw clientError('A team mascot is required', 400);
   }
+  if (members !== undefined && (
+    !Array.isArray(members) ||
+    !members.every((member) => typeof member === 'string' && Types.ObjectId.isValid(member))
+  )) {
+    throw clientError('members must be an array of valid MongoDB user IDs', 400);
+  }
 
   return Team.create({ name, mascot, members });
 }
